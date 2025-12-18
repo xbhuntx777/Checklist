@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Checklist</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#0f1115;color:#e5e7eb}
+
+/* ---------- sidebar ---------- */
+header{
+  position:fixed;
+  left:16px;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  user-select:none;
+}
+
+/* ---------- panels ---------- */
+.panel{
+  background:#161a22;
+  border:1px solid #262b36;
+  padding:12px;
+  width:200px;
+}
+.panel-title{
+  font-size:13px;
+  font-weight:bold;
+  color:#9ca3af;
+  margin-bottom:8px;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;flex-direction:column;gap:6px}
+.tab{display:flex;gap:6px;align-items:center}
+.tab.is-dragging{opacity:.35}
+
+.tab button{
+  flex:1;background:#1f2430;color:#e5e7eb;border:1px solid #2b3242;
+  padding:6px;text-align:left;cursor:pointer
+}
+.tab button.active{background:#2563eb}
+
+.tab input{
+  flex:1;background:#0f1115;color:#e5e7eb;
+  border:1px solid #2563eb;padding:6px;outline:none;
+}
+
+.tab .handle{
+  cursor:grab;color:#9ca3af;user-select:none;padding:4px 6px;
+  border:1px solid #2b3242;border-radius:6px;background:#0f1115;
+  line-height:1;
+  touch-action:none; /* makes pointer reorder reliable */
+}
+.tab .handle:active{cursor:grabbing}
+
+.add-tab{
+  margin-top:8px;background:#1f2430;color:#e5e7eb;
+  border:1px dashed #2b3242;padding:6px;cursor:pointer
+}
+
+/* Tab drop line (pointer reorder) */
+.tab-drop-line{
+  height:4px;background:#2563eb;border-radius:3px;margin:3px 0;
+  pointer-events:none;
+  box-shadow:0 0 0 1px rgba(37,99,235,.35);
+}
+
+/* ---------- tools ---------- */
+.tools{display:flex;flex-direction:column;gap:6px}
+.tool-btn{
+  background:#1f2430;
+  color:#e5e7eb;
+  border:1px solid #2b3242;
+  padding:6px;
+  cursor:pointer;
+  text-align:left;
+}
+.tool-btn:hover{background:#2563eb}
+
+/* ---------- main ---------- */
+.container{margin-left:260px;padding:20px;max-width:900px}
+
+/* CONTROLS: stacked, with same-sized buttons */
+.controls{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:12px;
+}
+.controls-row{
+  display:flex;
+  gap:8px;
+  align-items:stretch;
+}
+.controls-row input{
+  flex:1;
+  background:#0f1115;border:1px solid #2b3242;color:#e5e7eb;padding:6px
+}
+.controls button{
+  background:#1f2430;border:1px solid #2b3242;color:#e5e7eb;padding:6px;
+  cursor:pointer;
+}
+.controls-btn{
+  width:110px; /* both buttons same width */
+}
+
+/* ---------- items ---------- */
+.item{border:1px solid #2b3242;background:#161a22;margin-bottom:6px;padding:6px}
+.task,.folder-header{display:flex;align-items:center;gap:8px}
+.task input[type="text"],.folder-header input{
+  flex:1;background:transparent;border:none;color:#e5e7eb;outline:none
+}
+.folder-tasks{margin-left:20px;margin-top:6px;min-height:14px;padding:2px 0}
+
+/* ---------- drag handles ---------- */
+.drag-handle{
+  cursor:grab;color:#9ca3af;padding:4px 6px;user-select:none;
+  border:1px solid #2b3242;border-radius:6px;background:#0f1115;
+  line-height:1;
+}
+.drag-handle:active{cursor:grabbing}
+.dragging{opacity:.4}
+
+/* ---------- reorder drop lines ---------- */
+.drop-line{
+  height:4px;background:#2563eb;border-radius:3px;margin:6px 0;
+  pointer-events:none;
+  box-shadow:0 0 0 1px rgba(37,99,235,.35);
+}
+
+/* ---------- folder right-side drop box ---------- */
+.drop-target{
+  width:34px;height:28px;
+  border:1px dashed #2b3242;background:#0f1115;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex:0 0 auto;
+  color:#9ca3af;
+}
+.drop-target.hover{border-color:#2563eb;color:#2563eb}
+
+/* ---------- delete buttons ---------- */
+.delete-btn{
+  background:none;border:none;color:#9ca3af;cursor:pointer;flex:0 0 auto;
+}
+.delete-btn:hover{color:#ef4444}
+
+/* ---------- move-out button ---------- */
+.moveout-btn{
+  background:none;border:none;color:#9ca3af;cursor:pointer;flex:0 0 auto;
+}
+.moveout-btn:hover{color:#2563eb}
+
+/* ---------- search bar ---------- */
+.search-wrap{
+  display:none;
+  margin-bottom:12px;
+  border:1px solid #2b3242;
+  background:#161a22;
+  padding:8px;
+}
+.search-wrap.active{display:block}
+.search-wrap input{
+  width:100%;
+  background:#0f1115;
+  border:1px solid #2563eb;
+  color:#e5e7eb;
+  padding:6px;
+  outline:none;
+}
+
+/* ---------- modals ---------- */
+.modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);
+  display:flex;align-items:center;justify-content:center;
+}
+.modal-box{
+  width:340px;
+  background:#161a22;border:1px solid #2b3242;padding:16px;
+}
+.modal-box h3{margin:0 0 10px 0;font-size:16px}
+.modal-box button{
+  width:100%;
+  margin-top:12px;
+  padding:8px;
+  background:#1f2430;
+  border:1px solid #2b3242;
+  color:#e5e7eb;
+  cursor:pointer;
+}
+.modal-box button.danger{border-color:#ef4444}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="panel">
+    <div class="panel-title">Tabs</div>
+    <div class="tabs" id="tabs"></div>
+    <button class="add-tab" onclick="addTab()">➕ Add Tab</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Tools</div>
+    <div class="tools">
+      <button class="tool-btn" onclick="toolsSearchToggle()">🔍 Search</button>
+      <button class="tool-btn" onclick="toolsExport()">📤 Export</button>
+      <button class="tool-btn" onclick="toolsImport()">📥 Import</button>
+      <button class="tool-btn" onclick="toolsSettingsOpen()">⚙️ Settings</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div id="searchWrap" class="search-wrap">
+    <input id="searchInput" placeholder="Search in this tab (Esc to close). Dragging is disabled while searching.">
+  </div>
+
+  <!-- UPDATED: Add Task moved under Add Folder; same button width -->
+  <div class="controls">
+    <div class="controls-row">
+      <input id="folder-input" placeholder="New folder">
+      <button class="controls-btn" onclick="addFolder()">Add Folder</button>
+    </div>
+    <div class="controls-row">
+      <div style="flex:1"></div>
+      <button class="controls-btn" onclick="addTask()">Add Task</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-box" id="settingsBox">
+    <h3>Settings</h3>
+    <button class="danger" onclick="toolsClearAll()">🗑️ Clear ALL data</button>
+    <button onclick="toolsSettingsClose()">Close</button>
+  </div>
+</div>
+
+<script>
+/* ---------- state ---------- */
+let tabs = JSON.parse(localStorage.getItem('tabs')||'[]');
+let activeTab = localStorage.getItem('activeTab');
+
+if(!tabs.length){
+  const id=crypto.randomUUID();
+  tabs=[{id,name:'Checklist',items:[]}];
+  activeTab=id;
+}
+if(!tabs.find(t=>t.id===activeTab)) activeTab=tabs[0].id;
+
+const save=()=>{
+  localStorage.setItem('tabs',JSON.stringify(tabs));
+  localStorage.setItem('activeTab',activeTab);
+};
+const currentTab=()=>tabs.find(t=>t.id===activeTab);
+
+/* ---------- tools state ---------- */
+let searchActive=false;
+let searchQuery="";
+
+/* ---------- drag state ---------- */
+let drag=null; // { id, type:'task'|'folder', scope:'root'|'folder', folderId?:string }
+const list=document.getElementById('list');
+const dropLineMain=document.createElement('div');
+dropLineMain.className='drop-line';
+const dropLineFolder=document.createElement('div');
+dropLineFolder.className='drop-line';
+
+/* stabilizers for root drop-line flicker */
+let mainDragDepth = 0;
+let lastMainIdx = null;
+
+/* ---------- remove helper ---------- */
+function removeAny(id){
+  for(const it of currentTab().items){
+    if(it.id===id){
+      currentTab().items = currentTab().items.filter(x=>x.id!==id);
+      return it;
+    }
+    if(it.type==='folder'){
+      const t=it.tasks.find(x=>x.id===id);
+      if(t){
+        it.tasks = it.tasks.filter(x=>x.id!==id);
+        return t;
+      }
+    }
+  }
+  return null;
+}
+
+/* ---------- move task out of folder (button) ---------- */
+function moveTaskOutOfFolder(taskId, folderId){
+  const folderIndex = currentTab().items.findIndex(it => it.type==='folder' && it.id===folderId);
+  if(folderIndex === -1) return;
+
+  const folder = currentTab().items[folderIndex];
+  const taskIndex = folder.tasks.findIndex(t => t.id === taskId);
+  if(taskIndex === -1) return;
+
+  const moved = folder.tasks.splice(taskIndex, 1)[0];
+  currentTab().items.splice(folderIndex + 1, 0, moved);
+
+  save(); render();
+}
+
+/* =========================================================
+   Tabs: pointer-based reorder + rename (FIXED)
+========================================================= */
+const tabsRoot=document.getElementById('tabs');
+const tabsDropLine=document.createElement('div');
+tabsDropLine.className='tab-drop-line';
+const tabReorder = { active:false, fromIndex:-1, pointerId:null, insertIndex:null };
+let editingTabId=null;
+let editingTabDraft='';
+
+/* rAF throttle for stability */
+let tabRaf = 0;
+let tabLastY = 0;
+
+function clearTabDropLine(){
+  if(tabsDropLine.parentNode) tabsDropLine.parentNode.removeChild(tabsDropLine);
+}
+function getTabRows(){ return [...tabsRoot.querySelectorAll('.tab')]; }
+function computeTabsInsertIndex(clientY){
+  const rows=getTabRows();
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i].getBoundingClientRect();
+    if(clientY < r.top + r.height/2) return i;
+  }
+  return rows.length;
+}
+function placeTabsDropLine(idx){
+  clearTabDropLine();
+  const rows=getTabRows();
+  if(idx < rows.length) rows[idx].before(tabsDropLine);
+  else tabsRoot.appendChild(tabsDropLine);
+}
+function startTabReorder(e, index, rowEl){
+  if(searchActive) return;
+  if(editingTabId) return;
+  if(e.button !== undefined && e.button !== 0) return;
+
+  tabReorder.active=true;
+  tabReorder.fromIndex=index;
+  tabReorder.pointerId=e.pointerId;
+  tabReorder.insertIndex=index;
+
+  rowEl.classList.add('is-dragging');
+  e.currentTarget.setPointerCapture(e.pointerId);
+  placeTabsDropLine(index);
+  e.preventDefault();
+}
+function moveTabReorder(e){
+  if(!tabReorder.active || e.pointerId !== tabReorder.pointerId) return;
+
+  tabLastY = e.clientY;
+
+  if(tabRaf) return;
+  tabRaf = requestAnimationFrame(() => {
+    tabRaf = 0;
+    const idx = computeTabsInsertIndex(tabLastY);
+    if(idx !== tabReorder.insertIndex){
+      tabReorder.insertIndex = idx;
+      placeTabsDropLine(idx);
+    }
+  });
+
+  e.preventDefault();
+}
+function endTabReorder(e){
+  if(!tabReorder.active || e.pointerId !== tabReorder.pointerId) return;
+
+  if(tabRaf){
+    cancelAnimationFrame(tabRaf);
+    tabRaf = 0;
+  }
+
+  clearTabDropLine();
+  getTabRows().forEach(r=>r.classList.remove('is-dragging'));
+
+  const from = tabReorder.fromIndex;
+  let to = tabReorder.insertIndex;
+
+  if(from < 0 || from >= tabs.length){
+    tabReorder.active=false;
+    tabReorder.fromIndex=-1;
+    tabReorder.pointerId=null;
+    tabReorder.insertIndex=null;
+    return;
+  }
+
+  const moved = tabs.splice(from, 1)[0];
+  if(to > from) to -= 1;
+  if(to < 0) to = 0;
+  if(to > tabs.length) to = tabs.length;
+  tabs.splice(to, 0, moved);
+
+  tabReorder.active=false;
+  tabReorder.fromIndex=-1;
+  tabReorder.pointerId=null;
+  tabReorder.insertIndex=null;
+
+  save(); render();
+}
+window.addEventListener('pointermove', moveTabReorder);
+window.addEventListener('pointerup', endTabReorder);
+window.addEventListener('pointercancel', endTabReorder);
+
+function startRenameTab(tab){
+  editingTabId=tab.id;
+  editingTabDraft=tab.name;
+  render();
+  setTimeout(()=>{
+    const el=document.querySelector(`input[data-tab-rename="${tab.id}"]`);
+    if(el){ el.focus(); el.select(); }
+  },0);
+}
+function commitRenameTab(tab){
+  const name=(editingTabDraft||'').trim();
+  if(name) tab.name=name;
+  editingTabId=null;
+  editingTabDraft='';
+  save(); render();
+}
+function cancelRenameTab(){
+  editingTabId=null;
+  editingTabDraft='';
+  render();
+}
+
+function renderTabs(){
+  tabsRoot.innerHTML='';
+  tabs.forEach((tab,idx)=>{
+    const row=document.createElement('div');
+    row.className='tab';
+
+    const handle=document.createElement('div');
+    handle.className='handle';
+    handle.textContent='☰';
+    handle.onpointerdown=(e)=>startTabReorder(e, idx, row);
+    row.appendChild(handle);
+
+    if(editingTabId===tab.id){
+      const input=document.createElement('input');
+      input.value=editingTabDraft;
+      input.setAttribute('data-tab-rename',tab.id);
+      input.oninput=e=>editingTabDraft=e.target.value;
+      input.onkeydown=e=>{
+        if(e.key==='Enter') commitRenameTab(tab);
+        if(e.key==='Escape') cancelRenameTab();
+      };
+      input.onblur=()=>commitRenameTab(tab);
+      row.appendChild(input);
+    } else {
+      const btn=document.createElement('button');
+      btn.textContent=tab.name;
+      btn.classList.toggle('active',tab.id===activeTab);
+      btn.onclick=()=>{
+        activeTab=tab.id;
+        save();
+        if(searchActive){
+          searchQuery='';
+          document.getElementById('searchInput').value='';
+          applySearchFilter();
+        }
+        render();
+      };
+      btn.ondblclick=(e)=>{ e.stopPropagation(); startRenameTab(tab); };
+      row.appendChild(btn);
+    }
+
+    tabsRoot.appendChild(row);
+  });
+}
+
+/* =========================================================
+   Root reordering: tasks + folders (STABILIZED)
+   + supports dragging tasks out of folders into root
+========================================================= */
+function getMainInsertIndex(y){
+  const items=[...document.querySelectorAll('#list > .item')];
+  for(let i=0;i<items.length;i++){
+    const r=items[i].getBoundingClientRect();
+    if(y < r.top + r.height/2) return i;
+  }
+  return items.length;
+}
+
+list.addEventListener('dragenter', (e)=>{
+  if(searchActive) return;
+  if(!drag) return;
+  const allow = (drag.scope === 'root') || (drag.type === 'task' && drag.scope === 'folder');
+  if(!allow) return;
+  if(e.target.closest('.drop-target')) return;
+  if(e.target.closest('.folder-tasks')) return;
+  mainDragDepth++;
+});
+
+list.addEventListener('dragleave', (e)=>{
+  if(searchActive) return;
+  if(!drag) return;
+  const allow = (drag.scope === 'root') || (drag.type === 'task' && drag.scope === 'folder');
+  if(!allow) return;
+  if(e.target.closest('.drop-target')) return;
+  if(e.target.closest('.folder-tasks')) return;
+  mainDragDepth = Math.max(0, mainDragDepth - 1);
+  if(mainDragDepth === 0){
+    dropLineMain.remove();
+    lastMainIdx = null;
+  }
+});
+
+list.ondragover=e=>{
+  if(searchActive) return;
+  if(!drag) return;
+
+  const allow = (drag.scope === 'root') || (drag.type === 'task' && drag.scope === 'folder');
+  if(!allow) return;
+
+  if(e.target.closest('.drop-target')) return;
+  if(e.target.closest('.folder-tasks')) return;
+
+  e.preventDefault();
+
+  const idx=getMainInsertIndex(e.clientY);
+  if(idx === lastMainIdx && dropLineMain.parentNode) return;
+  lastMainIdx = idx;
+
+  const kids=[...list.children];
+  const beforeNode = (idx < kids.length) ? kids[idx] : null;
+
+  if(beforeNode){
+    if(dropLineMain.parentNode !== list || dropLineMain.nextSibling !== beforeNode){
+      beforeNode.before(dropLineMain);
+    }
+  }else{
+    if(dropLineMain.parentNode !== list || dropLineMain !== list.lastChild){
+      list.appendChild(dropLineMain);
+    }
+  }
+
+  list._idx=idx;
+};
+
+list.ondrop=e=>{
+  if(searchActive) return;
+  if(!drag) return;
+
+  const allow = (drag.scope === 'root') || (drag.type === 'task' && drag.scope === 'folder');
+  if(!allow) return;
+
+  if(e.target.closest('.drop-target')) return;
+  if(e.target.closest('.folder-tasks')) return;
+
+  e.preventDefault();
+  dropLineMain.remove();
+  mainDragDepth = 0;
+  lastMainIdx = null;
+
+  const moved=removeAny(drag.id);
+  if(!moved){ drag=null; return; }
+
+  let insertAt = (Number.isInteger(list._idx) ? list._idx : currentTab().items.length);
+
+  // Adjust only if item previously lived in root
+  const oldIndex = currentTab().items.findIndex(x=>x.id===drag.id);
+  if(oldIndex !== -1 && oldIndex < insertAt) insertAt -= 1;
+
+  currentTab().items.splice(insertAt,0,moved);
+  drag=null;
+  save(); render();
+};
+
+/* ---------- folder task reorder ---------- */
+function getFolderInsertIndex(container, y){
+  const items=[...container.querySelectorAll(':scope > .item')];
+  for(let i=0;i<items.length;i++){
+    const r=items[i].getBoundingClientRect();
+    if(y < r.top + r.height/2) return i;
+  }
+  return items.length;
+}
+
+/* ---------- add ---------- */
+function addTask(){
+  currentTab().items.push({type:'task',id:crypto.randomUUID(),text:'',done:false});
+  save(); render();
+}
+function addFolder(){
+  const input = document.getElementById('folder-input');
+  const name = (input.value || '').trim();
+  if(!name) return;
+  currentTab().items.push({type:'folder',id:crypto.randomUUID(),name,tasks:[]});
+  input.value='';
+  save(); render();
+}
+function addTab(){
+  const id=crypto.randomUUID();
+  tabs.push({id,name:'New Tab',items:[]});
+  activeTab=id;
+  save();
+  editingTabId=id;
+  editingTabDraft='New Tab';
+  render();
+}
+
+/* ---------- render ---------- */
+function render(){
+  renderTabs();
+  list.innerHTML='';
+  currentTab().items.forEach(it=>{
+    list.appendChild(it.type==='task' ? renderTask(it, 'root') : renderFolder(it));
+  });
+  applySearchFilter();
+}
+
+/* ---------- task (root or folder) ---------- */
+function renderTask(task, scope, folderId){
+  const box=document.createElement('div');
+  box.className='item';
+
+  const row=document.createElement('div');
+  row.className='task';
+
+  const h=document.createElement('div');
+  h.className='drag-handle';
+  h.textContent='☰';
+  h.draggable = !searchActive;
+
+  h.ondragstart=e=>{
+    if(searchActive) return;
+    drag={id:task.id,type:'task',scope,folderId};
+    box.classList.add('dragging');
+    e.dataTransfer.setData('text/plain',task.id);
+    e.dataTransfer.effectAllowed='move';
+  };
+  h.ondragend=()=>{
+    drag=null;
+    box.classList.remove('dragging');
+    dropLineMain.remove();
+    dropLineFolder.remove();
+    mainDragDepth = 0;
+    lastMainIdx = null;
+  };
+
+  const del=document.createElement('button');
+  del.className='delete-btn';
+  del.textContent='✕';
+  del.title='Delete';
+
+  del.onclick=()=>{
+    removeAny(task.id);
+    save(); render();
+  };
+
+  row.innerHTML=`
+    <input type="checkbox" ${task.done?'checked':''}>
+    <input type="text" value="${escapeAttr(task.text)}">
+  `;
+
+  row.querySelector('input[type="checkbox"]').onchange=e=>{task.done=e.target.checked; save();};
+  row.querySelector('input[type="text"]').oninput=e=>{task.text=e.target.value; save();};
+
+  row.prepend(h);
+
+  /* move out button only when inside a folder */
+  if(scope === 'folder' && folderId){
+    const out=document.createElement('button');
+    out.className='moveout-btn';
+    out.textContent='📤';
+    out.title='Move to root';
+    out.onclick=()=>moveTaskOutOfFolder(task.id, folderId);
+    row.appendChild(out);
+  }
+
+  row.appendChild(del);
+  box.appendChild(row);
+
+  return box;
+}
+
+/* ---------- folder ---------- */
+function renderFolder(folder){
+  const box=document.createElement('div');
+  box.className='item';
+
+  const header=document.createElement('div');
+  header.className='folder-header';
+
+  const h=document.createElement('div');
+  h.className='drag-handle';
+  h.textContent='☰';
+  h.draggable = !searchActive;
+
+  h.ondragstart=e=>{
+    if(searchActive) return;
+    drag={id:folder.id,type:'folder',scope:'root'};
+    box.classList.add('dragging');
+    e.dataTransfer.setData('text/plain',folder.id);
+    e.dataTransfer.effectAllowed='move';
+  };
+  h.ondragend=()=>{
+    drag=null;
+    box.classList.remove('dragging');
+    dropLineMain.remove();
+    mainDragDepth = 0;
+    lastMainIdx = null;
+  };
+
+  const name=document.createElement('input');
+  name.value=folder.name;
+  name.oninput=e=>{folder.name=e.target.value; save();};
+
+  const drop=document.createElement('div');
+  drop.className='drop-target';
+  drop.textContent='📥';
+  drop.title='Drop task into this folder';
+
+  drop.ondragover=e=>{
+    if(searchActive) return;
+    if(drag?.type!=='task') return;
+    e.preventDefault(); e.stopPropagation();
+    drop.classList.add('hover');
+  };
+  drop.ondragleave=()=>drop.classList.remove('hover');
+  drop.ondrop=e=>{
+    if(searchActive) return;
+    if(drag?.type!=='task') return;
+    e.preventDefault(); e.stopPropagation();
+    drop.classList.remove('hover');
+
+    const moved=removeAny(drag.id);
+    if(moved) folder.tasks.push(moved);
+
+    drag=null;
+    save(); render();
+  };
+
+  const del=document.createElement('button');
+  del.className='delete-btn';
+  del.textContent='✕';
+  del.title='Delete folder';
+  del.onclick=()=>{
+    currentTab().items = currentTab().items.filter(x=>x.id!==folder.id);
+    save(); render();
+  };
+
+  header.append(h,name,drop,del);
+  box.appendChild(header);
+
+  const body=document.createElement('div');
+  body.className='folder-tasks';
+
+  body._dragDepth = 0;
+  body._lastIdx = null;
+
+  body.addEventListener('dragenter', (e)=>{
+    if(searchActive) return;
+    if(!drag) return;
+    if(drag.type!=='task') return;
+    if(drag.scope!=='folder' || drag.folderId !== folder.id) return;
+    body._dragDepth++;
+  });
+
+  body.addEventListener('dragleave', (e)=>{
+    if(searchActive) return;
+    if(!drag) return;
+    if(drag.type!=='task') return;
+    if(drag.scope!=='folder' || drag.folderId !== folder.id) return;
+    body._dragDepth = Math.max(0, body._dragDepth - 1);
+    if(body._dragDepth === 0){
+      dropLineFolder.remove();
+      body._lastIdx = null;
+    }
+  });
+
+  body.ondragover=e=>{
+    if(searchActive) return;
+    if(!drag) return;
+    if(drag.type!=='task') return;
+    if(drag.scope!=='folder' || drag.folderId !== folder.id) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const idx=getFolderInsertIndex(body, e.clientY);
+    if(idx === body._lastIdx && dropLineFolder.parentNode) return;
+    body._lastIdx = idx;
+
+    const kids=[...body.querySelectorAll(':scope > .item')];
+    const beforeNode = (idx < kids.length) ? kids[idx] : null;
+
+    if(beforeNode){
+      if(dropLineFolder.parentNode !== body || dropLineFolder.nextSibling !== beforeNode){
+        beforeNode.before(dropLineFolder);
+      }
+    }else{
+      if(dropLineFolder.parentNode !== body || dropLineFolder !== body.lastChild){
+        body.appendChild(dropLineFolder);
+      }
+    }
+
+    body._idx=idx;
+  };
+
+  body.ondrop=e=>{
+    if(searchActive) return;
+    if(!drag) return;
+    if(drag.type!=='task') return;
+    if(drag.scope!=='folder' || drag.folderId !== folder.id) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    dropLineFolder.remove();
+    body._dragDepth = 0;
+    body._lastIdx = null;
+
+    const fromIdx = folder.tasks.findIndex(t => t.id === drag.id);
+    if(fromIdx === -1){ drag=null; return; }
+
+    const moved = folder.tasks.splice(fromIdx, 1)[0];
+
+    let to = (Number.isInteger(body._idx) ? body._idx : folder.tasks.length);
+    if(to > fromIdx) to -= 1;
+    if(to < 0) to = 0;
+    if(to > folder.tasks.length) to = folder.tasks.length;
+
+    folder.tasks.splice(to, 0, moved);
+
+    drag=null;
+    save(); render();
+  };
+
+  folder.tasks.forEach(t=>{
+    body.appendChild(renderTask(t,'folder',folder.id));
+  });
+
+  box.appendChild(body);
+  return box;
+}
+
+/* ---------- utils ---------- */
+function escapeAttr(s){
+  return String(s ?? '').replaceAll('&','&amp;')
+    .replaceAll('"','&quot;')
+    .replaceAll('<','&lt;')
+    .replaceAll('>','&gt;');
+}
+
+/* =========================================================
+   TOOLS
+========================================================= */
+function toolsSearchToggle(){
+  searchActive = !searchActive;
+  const wrap=document.getElementById('searchWrap');
+  wrap.classList.toggle('active', searchActive);
+
+  if(searchActive){
+    document.getElementById('searchInput').focus();
+  }else{
+    searchQuery="";
+    document.getElementById('searchInput').value="";
+    applySearchFilter();
+  }
+  render();
+}
+
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  searchQuery = (e.target.value || "").toLowerCase();
+  applySearchFilter();
+});
+document.getElementById('searchInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){
+    searchActive=false;
+    searchQuery="";
+    document.getElementById('searchInput').value="";
+    document.getElementById('searchWrap').classList.remove('active');
+    applySearchFilter();
+    render();
+  }
+});
+
+function applySearchFilter(){
+  const q = (searchQuery || "").trim();
+  const rootItems = [...document.querySelectorAll('#list > .item')];
+
+  if(!q){
+    rootItems.forEach(it => it.style.display = '');
+    document.querySelectorAll('.folder-tasks > .item').forEach(it => it.style.display = '');
+    return;
+  }
+
+  rootItems.forEach(root=>{
+    const isFolder = root.querySelector('.folder-tasks') !== null;
+
+    if(!isFolder){
+      const text = root.innerText.toLowerCase();
+      root.style.display = text.includes(q) ? '' : 'none';
+      return;
+    }
+
+    const folderName = (root.querySelector('.folder-header input')?.value || '').toLowerCase();
+    const children = [...root.querySelectorAll('.folder-tasks > .item')];
+
+    let anyChildMatch=false;
+    children.forEach(ch=>{
+      const t = ch.innerText.toLowerCase();
+      const match = t.includes(q);
+      ch.style.display = match ? '' : 'none';
+      if(match) anyChildMatch=true;
+    });
+
+    const showFolder = folderName.includes(q) || anyChildMatch;
+    root.style.display = showFolder ? '' : 'none';
+
+    if(folderName.includes(q)){
+      children.forEach(ch => ch.style.display = '');
+    }
+  });
+}
+
+function toolsExport(){
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeTab,
+    tabs
+  };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='checklist-backup.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+function toolsImport(){
+  const picker=document.createElement('input');
+  picker.type='file';
+  picker.accept='application/json';
+  picker.onchange=()=>{
+    const file=picker.files && picker.files[0];
+    if(!file) return;
+
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(String(reader.result||''));
+        const incomingTabs = Array.isArray(data?.tabs) ? data.tabs : (Array.isArray(data) ? data : null);
+        if(!incomingTabs) throw new Error('Bad format');
+
+        if(!confirm('Import will replace your current data. Continue?')) return;
+
+        tabs = incomingTabs;
+        activeTab = data?.activeTab && tabs.find(t=>t.id===data.activeTab) ? data.activeTab : (tabs[0]?.id || null);
+
+        tabs.forEach(t=>{
+          if(!Array.isArray(t.items)) t.items=[];
+          t.items.forEach(it=>{
+            if(it?.type==='folder' && !Array.isArray(it.tasks)) it.tasks=[];
+          });
+        });
+
+        searchActive=false;
+        searchQuery="";
+        document.getElementById('searchWrap').classList.remove('active');
+        document.getElementById('searchInput').value="";
+
+        save(); render();
+      }catch(err){
+        alert('Import failed: invalid JSON format.');
+      }
+    };
+    reader.readAsText(file);
+  };
+  picker.click();
+}
+
+function toolsSettingsOpen(){
+  document.getElementById('settingsModal').classList.remove('hidden');
+}
+function toolsSettingsClose(){
+  document.getElementById('settingsModal').classList.add('hidden');
+}
+function toolsClearAll(){
+  if(!confirm('This will delete ALL tabs and items permanently. Continue?')) return;
+
+  const id=crypto.randomUUID();
+  tabs=[{id,name:'Checklist',items:[]}];
+  activeTab=id;
+
+  searchActive=false;
+  searchQuery="";
+  document.getElementById('searchWrap').classList.remove('active');
+  document.getElementById('searchInput').value="";
+
+  save(); render();
+}
+
+/* close settings by clicking backdrop */
+document.getElementById('settingsModal').addEventListener('mousedown', (e)=>{
+  if(e.target.id === 'settingsModal') toolsSettingsClose();
+});
+
+/* ---------- init ---------- */
+document.getElementById('settingsModal').classList.add('hidden');
+render();
+</script>
+
+</body>
+</html>
